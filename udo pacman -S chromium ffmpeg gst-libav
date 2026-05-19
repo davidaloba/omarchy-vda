@@ -1,0 +1,67 @@
+[0;1;32m●[0m pipewire.service - PipeWire Multimedia Service
+     Loaded: loaded (]8;;file://nairametrics-pc/usr/lib/systemd/user/pipewire.service\/usr/lib/systemd/user/pipewire.service]8;;\; [0;1;38:5:185mdisabled[0m; preset: [0;1;32menabled[0m)
+     Active: [0;1;32mactive (running)[0m since Wed 2026-03-18 07:36:29 WAT; 3 days ago
+ Invocation: 1fb82086e3714c669b237ac7c7a8dec3
+TriggeredBy: [0;1;32m●[0m pipewire.socket
+   Main PID: 1707 (pipewire)
+      Tasks: 3[0;38:5:245m (limit: 23730)[0m
+     Memory: 11.1M (peak: 20.6M, swap: 856K, swap peak: 1.5M)
+        CPU: 1min 18.280s
+     CGroup: /user.slice/user-1000.slice/user@1000.service/session.slice/pipewire.service
+             └─[0;38:5:245m1707 /usr/bin/pipewire[0m
+
+Mar 20 18:56:31 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:3 delay:3 target:1024 thr:1024, resync (0 suppressed)[0m
+Mar 20 18:57:33 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:18 delay:18 target:1024 thr:1024, resync (0 suppressed)[0m
+Mar 20 18:59:17 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:9 delay:9 target:1024 thr:1024, resync (27 suppressed)[0m
+Mar 20 18:59:22 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:6 delay:6 target:1024 thr:1024, resync (0 suppressed)[0m
+Mar 20 18:59:38 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:1 delay:1 target:1024 thr:1024, resync (2 suppressed)[0m
+Mar 20 19:00:11 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:3 delay:3 target:1024 thr:1024, resync (3 suppressed)[0m
+Mar 20 19:00:19 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:1 delay:1 target:1024 thr:1024, resync (3 suppressed)[0m
+Mar 20 19:00:21 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:2 delay:2 target:1024 thr:1024, resync (1 suppressed)[0m
+Mar 20 19:00:27 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:3 delay:3 target:1024 thr:1024, resync (1 suppressed)[0m
+Mar 20 19:01:49 nairametrics-pc pipewire[1707]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mspa.alsa: front:0p: follower avail:6 delay:6 target:1024 thr:1024, resync (0 suppressed)[0m
+
+[0;1;32m●[0m pipewire-pulse.service - PipeWire PulseAudio
+     Loaded: loaded (]8;;file://nairametrics-pc/usr/lib/systemd/user/pipewire-pulse.service\/usr/lib/systemd/user/pipewire-pulse.service]8;;\; [0;1;38:5:185mdisabled[0m; preset: [0;1;32menabled[0m)
+     Active: [0;1;32mactive (running)[0m since Wed 2026-03-18 07:36:30 WAT; 3 days ago
+ Invocation: a40d1c2cd6e54a7d915f1ccc0af5ca0c
+TriggeredBy: [0;1;32m●[0m pipewire-pulse.socket
+   Main PID: 1867 (pipewire-pulse)
+      Tasks: 3[0;38:5:245m (limit: 23730)[0m
+     Memory: 11.3M (peak: 19.4M, swap: 700K, swap peak: 952K)
+        CPU: 56.750s
+     CGroup: /user.slice/user-1000.slice/user@1000.service/session.slice/pipewire-pulse.service
+             └─[0;38:5:245m1867 /usr/bin/pipewire-pulse[0m
+
+Mar 20 18:07:00 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:07:00 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:07:12 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:58:04 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:58:04 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:58:04 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:58:04 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:58:04 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:58:04 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+Mar 20 18:58:16 nairametrics-pc pipewire-pulse[1867]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mmod.protocol-pulse: 75: sink not ready: sample:0 map:0 volume:0[0m
+
+[0;1;32m●[0m wireplumber.service - Multimedia Service Session Manager
+     Loaded: loaded (]8;;file://nairametrics-pc/usr/lib/systemd/user/wireplumber.service\/usr/lib/systemd/user/wireplumber.service]8;;\; [0;1;32menabled[0m; preset: [0;1;32menabled[0m)
+     Active: [0;1;32mactive (running)[0m since Wed 2026-03-18 07:36:29 WAT; 3 days ago
+ Invocation: fbf3c205a718411381576bb710dcad88
+   Main PID: 1708 (wireplumber)
+      Tasks: 6[0;38:5:245m (limit: 23730)[0m
+     Memory: 11.3M (peak: 23.7M)
+        CPU: 4.927s
+     CGroup: /user.slice/user-1000.slice/user@1000.service/session.slice/wireplumber.service
+             └─[0;38:5:245m1708 /usr/bin/wireplumber[0m
+
+Mar 18 07:36:29 nairametrics-pc wireplumber[1708]: [0;1;39m[0;1;31m[0;1;39mwp-device: SPA handle 'api.libcamera.enum.manager' could not be loaded; is it installed?[0m
+Mar 18 07:36:29 nairametrics-pc wireplumber[1708]: [0;1;39m[0;1;31m[0;1;39ms-monitors-libcamera: PipeWire's libcamera SPA plugin is missing or broken. Some camera types may not be supported.[0m
+Mar 20 17:14:41 nairametrics-pc wireplumber[1708]: [0;1;39m[0;1;31m[0;1;39mm-si-audio-adapter: <WpSiAudioAdapter:0x556469b135a0> no usable format found for node 75[0m
+Mar 20 17:14:41 nairametrics-pc wireplumber[1708]: [0;1;39m[0;1;31m[0;1;39mwp-event-dispatcher: <WpAsyncEventHook:0x556469a06710> failed: failed to configure item for node 628[0m
+Mar 21 08:17:18 nairametrics-pc wireplumber[1708]: [0;1;39m[0;1;31m[0;1;39mwp-event-dispatcher: <WpAsyncEventHook:0x5564699e2e80> failed: <WpSiStandardLink:0x556469c6e000> link failed: some node was destroyed before the link was created[0m
+Mar 21 08:17:18 nairametrics-pc wireplumber[1708]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mwp-properties: wp_properties_get: assertion 'self != NULL' failed[0m
+Mar 21 08:17:18 nairametrics-pc wireplumber[1708]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mwp-properties: wp_properties_get: assertion 'self != NULL' failed[0m
+Mar 21 08:17:18 nairametrics-pc wireplumber[1708]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mwp-properties: wp_properties_get: assertion 'self != NULL' failed[0m
+Mar 21 08:17:18 nairametrics-pc wireplumber[1708]: [0;1;38:5:185m[0;1;39m[0;1;38:5:185mwp-properties: wp_properties_get: assertion 'self != NULL' failed[0m
+Mar 21 08:46:15 nairametrics-pc wireplumber[1708]: [0;1;39m[0;1;31m[0;1;39mwp-event-dispatcher: <WpAsyncEventHook:0x5564699e2e80> failed: <WpSiStandardLink:0x556469c13e10> link failed: some node was destroyed before the link was created[0m

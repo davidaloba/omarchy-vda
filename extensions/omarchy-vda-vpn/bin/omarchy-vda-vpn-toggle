@@ -1,0 +1,319 @@
+#!/bin/bash
+
+# VPN Toggle Script for WireGuard Configuration
+# Usage: omarchy-vda-vpn-toggle [config-name] [up|down|status]
+
+# Colors
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+# Default config name
+DEFAULT_CONFIG="houston"
+WG_CONFIG_DIR="$HOME/.config/wireguard"
+
+# Use first argument as config name, default to "houston"
+CONFIG_NAME="$1"
+if [[ "$CONFIG_NAME" == "up" || "$CONFIG_NAME" == "down" || "$CONFIG_NAME" == "status" || -z "$CONFIG_NAME" ]]; then
+    CONFIG_NAME="$DEFAULT_CONFIG"
+    ACTION="$1"
+else
+    ACTION="$2"
+fi
+
+WG_CONFIG="$WG_CONFIG_DIR/${CONFIG_NAME}.conf"
+
+# Get all available WireGuard configs
+get_available_configs() {
+    find "$WG_CONFIG_DIR" -name "*.conf" -type f -exec basename {} .conf \; 2>/dev/null | sort
+}
+
+# Get current status for a specific config
+get_status() {
+    local config="$1"
+    if sudo wg show 2>/dev/null | grep -q "interface: $config"; then
+        echo "ACTIVE"
+    else
+        echo "INACTIVE"
+    fi
+}
+
+# Get currently active config name (if any)
+get_active_config() {
+    sudo wg show 2>/dev/null | grep "interface:" | awk '{print $2}' | head -1
+}
+
+# Show status for all configs or specific config
+show_status() {
+    local all_configs
+    all_configs=$(get_available_configs)
+
+    if [[ -z "$all_configs" ]]; then
+        echo -e "${RED}❌ No WireGuard configs found in $WG_CONFIG_DIR${NC}"
+        exit 1
+    fi
+
+    echo -e "${CYAN}╔════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${CYAN}║${NC}                  ${CYAN}VPN Status${NC}                              ${CYAN}║${NC}"
+    echo -e "${CYAN}╠════════════════════════════════════════════════════════╣${NC}"
+
+    for config in $all_configs; do
+        local status
+        status=$(get_status "$config")
+
+        if [[ "$status" == "ACTIVE" ]]; then
+            echo -e "${CYAN}║${NC}  ${GREEN}●${NC}  $config${NC}                 ${GREEN}$status${NC}                      ${CYAN}║${NC}"
+        else
+            echo -e "${CYAN}║${NC}  ${RED}○${NC}  $config${NC}                 ${RED}$status${NC}                    ${CYAN}║${NC}"
+        fi
+    done
+
+    echo -e "${CYAN}╚════════════════════════════════════════════════════════╝${NC}"
+    echo ""
+}
+
+# Show detailed status for a specific config
+show_detailed_status() {
+    if sudo wg show | grep -q "interface: $CONFIG_NAME"; then
+        echo -e "${GREEN}✅ VPN ($CONFIG_NAME) is ACTIVE${NC}"
+        echo ""
+        echo -e "${CYAN}Interface details:${NC}"
+        sudo wg show "$CONFIG_NAME"
+    else
+        echo -e "${RED}❌ VPN ($CONFIG_NAME) is INACTIVE${NC}"
+    fi
+}
+
+# Fix WireGuard config file permissions (must be 600 for security)
+fix_config_permissions() {
+    local config_file="$1"
+    if [[ -f "$config_file" ]]; then
+        local perms
+        perms=$(stat -c %a "$config_file" 2>/dev/null || stat -f %Lp "$config_file" 2>/dev/null)
+        if [[ "$perms" != "600" ]]; then
+            echo -e "${YELLOW}🔒 Fixing file permissions for security...${NC}"
+            chmod 600 "$config_file"
+        fi
+    fi
+}
+
+# Show interactive TUI menu
+show_menu() {
+    local all_configs
+    all_configs=$(get_available_configs)
+
+    if [[ -z "$all_configs" ]]; then
+        echo -e "${RED}❌ No WireGuard configs found in $WG_CONFIG_DIR${NC}"
+        exit 1
+    fi
+
+    # Show current status
+    show_status
+    echo ""
+
+    # If only one config, offer simple menu
+    if [[ $(echo "$all_configs" | wc -w) -eq 1 ]]; then
+        local status
+        status=$(get_status "$CONFIG_NAME")
+
+        echo -e "${CYAN}Available actions for '$CONFIG_NAME' ($status):${NC}"
+        echo ""
+
+        if [[ "$status" == "INACTIVE" ]]; then
+            local selected
+            selected=$(gum choose \
+                "🔗 Connect to $CONFIG_NAME VPN" \
+                "❌ Exit" \
+                --header="Select an action" \
+                --height=5)
+
+            if [[ "$selected" == *"Connect"* ]]; then
+                fix_config_permissions "$WG_CONFIG_DIR/${CONFIG_NAME}.conf"
+                echo -e "${YELLOW}🔗 Bringing up VPN ($CONFIG_NAME)...${NC}"
+                if sudo wg-quick up "$WG_CONFIG_DIR/${CONFIG_NAME}.conf"; then
+                    echo -e "${GREEN}✅ VPN connected successfully${NC}"
+                    show_detailed_status
+                else
+                    echo -e "${RED}❌ Failed to connect VPN${NC}"
+                    echo ""
+                    echo -e "${YELLOW}💡 Troubleshooting tips:${NC}"
+                    echo -e "  ${CYAN}•${NC} If you see 'resolvconf' errors, try: ${YELLOW}sudo resolvconf -u${NC}"
+                    wait_for_close
+                    exit 1
+                fi
+            fi
+        else
+            local selected
+            selected=$(gum choose \
+                "🔌 Disconnect $CONFIG_NAME VPN" \
+                "📊 Show detailed status" \
+                "❌ Exit" \
+                --header="Select an action" \
+                --height=6)
+
+            if [[ "$selected" == *"Disconnect"* ]]; then
+                echo -e "${YELLOW}🔌 Bringing down VPN ($CONFIG_NAME)...${NC}"
+                if sudo wg-quick down "$WG_CONFIG_DIR/${CONFIG_NAME}.conf"; then
+                    echo -e "${GREEN}✅ VPN disconnected successfully${NC}"
+                    show_detailed_status
+                else
+                    echo -e "${RED}❌ Failed to disconnect VPN${NC}"
+                    exit 1
+                fi
+            elif [[ "$selected" == *"Show detailed status"* ]]; then
+                show_detailed_status
+            fi
+        fi
+    else
+        # Multiple configs - show full menu
+        echo -e "${CYAN}Available VPN configs:${NC}"
+
+        local menu_options=()
+        for config in $all_configs; do
+            local status
+            status=$(get_status "$config")
+            local icon
+
+            if [[ "$status" == "ACTIVE" ]]; then
+                icon="🟢"
+            else
+                icon="🔴"
+            fi
+
+            menu_options+=("$config - $icon $status")
+        done
+
+        local selected
+        selected=$(gum choose "${menu_options[@]}" --header="Select a VPN config to toggle" --height=10)
+
+        if [[ -n "$selected" ]]; then
+            local selected_config
+            selected_config=$(echo "$selected" | awk '{print $1}')
+
+            local status
+            status=$(get_status "$selected_config")
+
+            if [[ "$status" == "ACTIVE" ]]; then
+                echo -e "${YELLOW}🔌 Bringing down VPN ($selected_config)...${NC}"
+                if sudo wg-quick down "$WG_CONFIG_DIR/${selected_config}.conf"; then
+                    echo -e "${GREEN}✅ VPN disconnected successfully${NC}"
+                    show_detailed_status_for "$selected_config"
+                else
+                    echo -e "${RED}❌ Failed to disconnect VPN${NC}"
+                    wait_for_close
+                    exit 1
+                fi
+            else
+                # Check if another VPN is active and disconnect it first
+                local active_config
+                active_config=$(get_active_config)
+                
+                if [[ -n "$active_config" && "$active_config" != "$selected_config" ]]; then
+                    echo -e "${YELLOW}⚠️  Disconnecting current VPN ($active_config) first...${NC}"
+                    if ! sudo wg-quick down "$WG_CONFIG_DIR/${active_config}.conf" 2>/dev/null; then
+                        echo -e "${RED}⚠️  Could not disconnect $active_config, attempting to continue...${NC}"
+                    fi
+                    echo ""
+                fi
+                
+                # Fix permissions before connecting
+                fix_config_permissions "$WG_CONFIG_DIR/${selected_config}.conf"
+                
+                echo -e "${YELLOW}🔗 Bringing up VPN ($selected_config)...${NC}"
+                if sudo wg-quick up "$WG_CONFIG_DIR/${selected_config}.conf"; then
+                    echo -e "${GREEN}✅ VPN connected successfully${NC}"
+                    echo ""
+                    show_detailed_status_for "$selected_config"
+                else
+                    echo -e "${RED}❌ Failed to connect VPN${NC}"
+                    echo ""
+                    echo -e "${YELLOW}💡 Troubleshooting tips:${NC}"
+                    echo -e "  ${CYAN}•${NC} If you see 'resolvconf' errors, try: ${YELLOW}sudo resolvconf -u${NC}"
+                    echo -e "  ${CYAN}•${NC} Check config file permissions: ${YELLOW}ls -la ~/.config/wireguard/${NC}"
+                    echo -e "  ${CYAN}•${NC} Verify the config is valid: ${YELLOW}sudo wg-quick up ~/.config/wireguard/${selected_config}.conf${NC}"
+                    wait_for_close
+                    exit 1
+                fi
+            fi
+        fi
+    fi
+    
+    # Keep terminal open so user can see the result
+    wait_for_close
+}
+
+# Helper function to show detailed status for any config
+show_detailed_status_for() {
+    local config="$1"
+    if sudo wg show | grep -q "interface: $config"; then
+        echo -e "${GREEN}✅ VPN ($config) is ACTIVE${NC}"
+        echo ""
+        echo -e "${CYAN}Interface details:${NC}"
+        sudo wg show "$config"
+    else
+        echo -e "${RED}❌ VPN ($config) is INACTIVE${NC}"
+    fi
+}
+
+# Wait for user to press Enter before closing (keeps terminal open)
+wait_for_close() {
+    echo ""
+    echo -e "${CYAN}═══════════════════════════════════════════════════════${NC}"
+    read -p "Press Enter to close..."
+}
+
+case "$ACTION" in
+    "up")
+        fix_config_permissions "$WG_CONFIG"
+        echo -e "${YELLOW}🔗 Bringing up VPN ($CONFIG_NAME)...${NC}"
+        if sudo wg-quick up "$WG_CONFIG"; then
+            echo -e "${GREEN}✅ VPN connected successfully${NC}"
+            show_detailed_status
+        else
+            echo -e "${RED}❌ Failed to connect VPN${NC}"
+            echo ""
+            echo -e "${YELLOW}💡 Troubleshooting tips:${NC}"
+            echo -e "  ${CYAN}•${NC} If you see 'resolvconf' errors, try: ${YELLOW}sudo resolvconf -u${NC}"
+            wait_for_close
+            exit 1
+        fi
+        wait_for_close
+        ;;
+    "down")
+        echo -e "${YELLOW}🔌 Bringing down VPN ($CONFIG_NAME)...${NC}"
+        if sudo wg-quick down "$WG_CONFIG"; then
+            echo -e "${GREEN}✅ VPN disconnected successfully${NC}"
+            show_detailed_status
+        else
+            echo -e "${RED}❌ Failed to disconnect VPN${NC}"
+            wait_for_close
+            exit 1
+        fi
+        wait_for_close
+        ;;
+    "status")
+        show_detailed_status
+        wait_for_close
+        ;;
+    "")
+        # Show interactive menu by default
+        show_menu
+        ;;
+    *)
+        echo -e "${RED}Usage:${NC} $0 [config-name] [up|down|status]"
+        echo ""
+        echo -e "${CYAN}Examples:${NC}"
+        echo "  $0                - Show interactive menu"
+        echo "  $0                - Toggle '$DEFAULT_CONFIG' VPN (legacy behavior)"
+        echo "  $0 $DEFAULT_CONFIG up     - Connect '$DEFAULT_CONFIG' VPN"
+        echo "  $0 work status    - Show 'work' VPN status"
+        echo "  $0 personal down  - Disconnect 'personal' VPN"
+        echo ""
+        echo -e "${CYAN}Default config: $DEFAULT_CONFIG${NC}"
+        echo -e "${CYAN}Config directory: $WG_CONFIG_DIR${NC}"
+        exit 1
+        ;;
+esac

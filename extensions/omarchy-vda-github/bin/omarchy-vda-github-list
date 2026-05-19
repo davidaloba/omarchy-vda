@@ -1,0 +1,63 @@
+#!/bin/bash
+# omarchy-vda-github-list: Fetch GitHub repos via gh CLI
+# Usage: omarchy-vda-github-list [flags]
+# Flags:
+#   -o, --owned          Owned repos only
+#   -n, --non-owned      Non-owned (orgs/collaborators) only
+#   -c, --collaborator   Collaborators only
+#   -g, --org            Org member repos only
+#   -p, --private        Private repos only
+#   -u, --public         Public repos only
+#   -j, --json           JSON output (default: full_name list)
+#   -h, --help           Show help
+# Examples:
+#   omarchy-vda-github-list -g -p       # Private org repos
+#   omarchy-vda-github-list -n -u       # Public non-owned
+
+set -euo pipefail
+
+AFFILIATION=""
+FORMAT="list"
+JQ_FILTER="true"
+PRIVATE=false
+PUBLIC=false
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -o|--owned) AFFILIATION="owner"; shift ;;
+    -n|--non-owned) AFFILIATION="collaborator,organization_member"; shift ;;
+    -c|--collaborator) AFFILIATION="collaborator"; shift ;;
+    -g|--org) AFFILIATION="organization_member"; shift ;;
+    -p|--private) PRIVATE=true; shift ;;
+    -u|--public) PUBLIC=true; shift ;;
+    -j|--json) FORMAT="json"; shift ;;
+    -h|--help)
+      sed -n '/^# Flags:/,/# Examples:/p' "$0" | sed '1d;$d'
+      exit 0 ;;
+    *) echo "Unknown flag: $1. Use -h for help."; exit 1 ;;
+  esac
+done
+
+# Validate private/public (mutually exclusive)
+if [[ "$PRIVATE" == true && "$PUBLIC" == true ]]; then
+  echo "Error: Cannot use both -p and -u."
+  exit 1
+fi
+
+# Build JQ filter for private/public
+if [[ "$PRIVATE" == true ]]; then
+  JQ_FILTER="(.private == true)"
+elif [[ "$PUBLIC" == true ]]; then
+  JQ_FILTER="(.private == false)"
+fi
+
+BASE_URL="/user/repos?per_page=100&sort=updated&direction=desc"
+[[ -n "$AFFILIATION" ]] && BASE_URL="${BASE_URL}&affiliation=${AFFILIATION}"
+
+JQ_BASE="[.[] | select($JQ_FILTER)] | .[]"
+
+if [[ "$FORMAT" == "json" ]]; then
+  gh api "$BASE_URL" --paginate --jq "$JQ_BASE | {full_name, owner: .owner.login, private, description: (.description // \"No description\"), permissions: .permissions}"
+else
+  gh api "$BASE_URL" --paginate --jq "$JQ_BASE | .full_name"
+fi

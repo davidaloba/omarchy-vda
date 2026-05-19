@@ -1,0 +1,22 @@
+{
+  "name": "omarchy-vda-github",
+  "version": "1.0.0",
+  "description": "Advanced GitHub repository fetcher using GitHub CLI (gh) with filtering capabilities",
+  "author": "David Aloba",
+  "homepage": "https://github.com/davidaloba/omarchy-vda-github",
+  "license": "MIT",
+  "dependencies": {
+    "system": ["gh", "jq"],
+    "optional": []
+  },
+  "provides": {
+    "commands": [
+      "omarchy-vda-github-list"
+    ],
+    "keybindings": [],
+    "hooks": [],
+    "desktop_files": false
+  },
+  "install_path": "~/.config/omarchy-vda/extensions/github",
+  "config_path": "~/.config/omarchy-vda/github"
+}

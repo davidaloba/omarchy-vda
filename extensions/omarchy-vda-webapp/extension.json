@@ -1,0 +1,36 @@
+{
+  "name": "omarchy-vda-webapp",
+  "version": "1.0.0",
+  "description": "Isolated Chromium/Vivaldi profiles for web apps with custom protocol handlers (mailto:, zoommtg://, etc.)",
+  "author": "David Aloba",
+  "homepage": "https://github.com/davidaloba/omarchy-vda-webapp",
+  "license": "MIT",
+  "dependencies": {
+    "system": ["chromium", "gum"],
+    "optional": ["brave", "vivaldi", "google-chrome"]
+  },
+  "provides": {
+    "commands": [
+      "omarchy-vda-webapp-install",
+      "omarchy-vda-webapp-launch",
+      "omarchy-vda-webapp-handler-mail",
+      "omarchy-vda-webapp-handler-zoom"
+    ],
+    "keybindings": [
+      "SUPER SHIFT + W → WhatsApp Web",
+      "SUPER SHIFT + X → X",
+      "SUPER SHIFT ALT + X → X Compose",
+      "SUPER SHIFT ALT + G → GitHub",
+      "SUPER SHIFT ALT + Z → Zoom",
+      "SUPER SHIFT + M → Vivaldi Mail",
+      "SUPER SHIFT ALT + A → Grok",
+      "SUPER SHIFT ALT + C → ChatGPT",
+      "SUPER SHIFT ALT + F → FAST",
+      "SUPER CTRL + D → Figma"
+    ],
+    "hooks": [],
+    "desktop_files": true
+  },
+  "install_path": "~/.config/omarchy-vda/extensions/webapp",
+  "config_path": "~/.config/omarchy-vda/webapp"
+}

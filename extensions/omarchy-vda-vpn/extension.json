@@ -1,0 +1,24 @@
+{
+  "name": "omarchy-vda-vpn",
+  "version": "1.0.0",
+  "description": "WireGuard VPN utility with TUI menu, multiple config support, and status display",
+  "author": "David Aloba",
+  "homepage": "https://github.com/davidaloba/omarchy-vda-vpn",
+  "license": "MIT",
+  "dependencies": {
+    "system": ["wireguard-tools"],
+    "optional": ["networkmanager-wireguard"]
+  },
+  "provides": {
+    "commands": [
+      "omarchy-vda-vpn-toggle"
+    ],
+    "keybindings": [
+      "SUPER ALT + V → VPN Menu (shows all configs with status)"
+    ],
+    "hooks": [],
+    "desktop_files": false
+  },
+  "install_path": "~/.config/omarchy-vda/extensions/vpn",
+  "config_path": "~/.config/omarchy-vda/vpn"
+}

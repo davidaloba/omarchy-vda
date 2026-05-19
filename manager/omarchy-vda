@@ -1,0 +1,605 @@
+#!/bin/bash
+# omarchy-vda - Extension manager for Omarchy-VDA
+# Author: David Aloba
+# Version: 1.0.0
+
+set -euo pipefail
+
+readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+readonly EXTENSIONS_DIR="$PROJECT_DIR/extensions"
+readonly REGISTRY_FILE="$PROJECT_DIR/extensions.json"
+readonly INSTALL_DIR="$HOME/.config/omarchy-vda/extensions"
+readonly CONFIG_DIR="$HOME/.config/omarchy-vda"
+readonly BIN_DIR="$HOME/.local/bin"
+readonly STATE_DIR="$HOME/.local/state/omarchy-vda"
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+log_info() { echo -e "${BLUE}ℹ${NC} $1"; }
+log_success() { echo -e "${GREEN}✓${NC} $1"; }
+log_warn() { echo -e "${YELLOW}⚠${NC} $1"; }
+log_error() { echo -e "${RED}✗${NC} $1"; }
+
+# Ensure directories exist
+init_dirs() {
+    mkdir -p "$INSTALL_DIR" "$CONFIG_DIR" "$STATE_DIR"
+}
+
+# Load registry
+load_registry() {
+    if [[ -f "$REGISTRY_FILE" ]]; then
+        cat "$REGISTRY_FILE"
+    else
+        echo '{"version":"1.0.0","extensions":{},"installed":{}}'
+    fi
+}
+
+# Save registry
+save_registry() {
+    local registry="$1"
+    echo "$registry" > "$REGISTRY_FILE"
+}
+
+# Get extension name from input
+get_extension_name() {
+    local input="$1"
+    # Remove omarchy-vda- prefix if present
+    echo "$input" | sed 's/^omarchy-vda-//'
+}
+
+# List all extensions
+cmd_list() {
+    local registry
+    registry=$(load_registry)
+    local installed
+    installed=$(echo "$registry" | jq -r '.installed | keys[]' 2>/dev/null || echo "")
+
+    echo -e "${BLUE}Available Extensions:${NC}"
+    echo "$registry" | jq -r '.extensions | to_entries[] | "  \(.key) (\(.value.version)) - \(.value.description)"' 2>/dev/null || echo "  No extensions available"
+
+    echo ""
+    echo -e "${BLUE}Installed Extensions:${NC}"
+    if [[ -z "$installed" ]]; then
+        echo "  None"
+    else
+        for ext in $installed; do
+            local version
+            version=$(echo "$registry" | jq -r ".installed.$ext.version" 2>/dev/null)
+            echo "  $ext ($version)"
+        done
+    fi
+}
+
+# Search extensions
+cmd_search() {
+    local query="$1"
+    local registry
+    registry=$(load_registry)
+
+    echo -e "${BLUE}Matching Extensions:${NC}"
+    echo "$registry" | jq -r --arg q "$query" '.extensions | to_entries[] | select(.key | ascii_downcase | contains($q | ascii_downcase)) | "  \(.key) (\(.value.version)) - \(.value.description)"' 2>/dev/null || echo "  No matches found"
+}
+
+# Install an extension
+cmd_install() {
+    local ext_name
+    ext_name=$(get_extension_name "$1")
+    local from_url="${2:-}"
+    local add_bindings="${3:-false}"
+    local full_name="omarchy-vda-$ext_name"
+
+    init_dirs
+
+    log_info "Installing extension: $full_name"
+
+    # Check if already installed
+    if [[ -d "$INSTALL_DIR/$ext_name" ]]; then
+        log_warn "Extension '$full_name' is already installed"
+        read -p "Reinstall? (y/N) " -n 1 -r
+        echo
+        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+            return 0
+        fi
+        cmd_uninstall "$ext_name" false
+    fi
+
+    local repo_url
+    if [[ -n "$from_url" ]]; then
+        repo_url="$from_url"
+    else
+        # Get from registry
+        local registry
+        registry=$(load_registry)
+        repo_url=$(echo "$registry" | jq -r ".extensions.$ext_name.repo" 2>/dev/null || echo "")
+        if [[ -z "$repo_url" ]] || [[ "$repo_url" == "null" ]]; then
+            log_error "Extension '$ext_name' not found in registry. Use --from-url to specify repository."
+            return 1
+        fi
+    fi
+
+    log_info "Cloning from: $repo_url"
+
+    # Clone extension
+    if [[ -d "$EXTENSIONS_DIR/$full_name" ]]; then
+        # Use local copy
+        log_info "Using local copy from: $EXTENSIONS_DIR/$full_name"
+        cp -r "$EXTENSIONS_DIR/$full_name" "$INSTALL_DIR/$ext_name"
+    else
+        # Clone from git
+        git clone "$repo_url" "$INSTALL_DIR/$ext_name" || {
+            log_error "Failed to clone repository"
+            return 1
+        }
+    fi
+
+    # Check extension metadata
+    local meta_file="$INSTALL_DIR/$ext_name/extension.json"
+    if [[ ! -f "$meta_file" ]]; then
+        log_error "Invalid extension: missing extension.json"
+        rm -rf "$INSTALL_DIR/$ext_name"
+        return 1
+    fi
+
+    # Get extension version
+    local version
+    version=$(jq -r '.version' "$meta_file" 2>/dev/null || echo "unknown")
+
+    # Check dependencies
+    log_info "Checking dependencies..."
+    check_dependencies "$INSTALL_DIR/$ext_name/extension.json" || {
+        log_error "Missing dependencies"
+        return 1
+    }
+
+    # Run install script
+    local install_script="$INSTALL_DIR/$ext_name/install.sh"
+    if [[ -f "$install_script" ]]; then
+        log_info "Running install script..."
+        cd "$INSTALL_DIR/$ext_name"
+        bash "$install_script" || {
+            log_error "Install script failed"
+            return 1
+        }
+    fi
+
+    # Symlink commands
+    log_info "Creating command symlinks..."
+    local bin_dir="$INSTALL_DIR/$ext_name/bin"
+    if [[ -d "$bin_dir" ]]; then
+        for cmd in "$bin_dir"/*; do
+            if [[ -f "$cmd" ]]; then
+                local cmd_name
+                cmd_name=$(basename "$cmd")
+                chmod +x "$cmd"
+                ln -sf "$cmd" "$BIN_DIR/$cmd_name"
+                log_success "Created: $cmd_name"
+            fi
+        done
+    fi
+
+    # Install hooks if any
+    local hooks_dir="$INSTALL_DIR/$ext_name/hooks"
+    if [[ -d "$hooks_dir" ]]; then
+        log_info "Installing hooks..."
+        mkdir -p "$HOME/.config/omarchy/hooks"
+        for hook in "$hooks_dir"/*; do
+            if [[ -f "$hook" ]]; then
+                local hook_name
+                hook_name=$(basename "$hook")
+                chmod +x "$hook"
+                ln -sf "$hook" "$HOME/.config/omarchy/hooks/$hook_name"
+                log_success "Installed hook: $hook_name"
+            fi
+        done
+    fi
+
+    # Add keybindings if requested
+    if [[ "$add_bindings" == "true" ]]; then
+        add_keybindings "$INSTALL_DIR/$ext_name/hyprland/bindings.conf" "$ext_name"
+    fi
+
+    # Register in installed
+    local registry
+    registry=$(load_registry)
+    registry=$(echo "$registry" | jq --arg ext "$ext_name" --arg ver "$version" '.installed[$ext] = {"version": $ver, "installed_at": now}')
+    save_registry "$registry"
+
+    log_success "Extension '$full_name' installed successfully!"
+    log_info "Try: $full_name-install --help (if available)"
+}
+
+# Check and install dependencies
+check_dependencies() {
+    local meta_file="$1"
+    local deps
+    deps=$(jq -r '.dependencies.system[]?' "$meta_file" 2>/dev/null || echo "")
+
+    for dep in $deps; do
+        if ! command -v "$dep" &>/dev/null && ! pacman -Q "$dep" &>/dev/null; then
+            log_warn "Missing dependency: $dep"
+            log_info "You can install it with: sudo pacman -S $dep"
+        fi
+    done
+    return 0
+}
+
+# Add keybindings from extension
+add_keybindings() {
+    local bindings_file="$1"
+    local ext_name="$2"
+
+    if [[ ! -f "$bindings_file" ]]; then
+        return
+    fi
+
+    local hypr_bindings="$HOME/.config/hypr/bindings.conf"
+    if [[ ! -f "$hypr_bindings" ]]; then
+        log_warn "Hyprland bindings file not found"
+        return
+    fi
+
+    log_info "Adding keybindings..."
+
+    # Backup
+    cp "$hypr_bindings" "$hypr_bindings.bak.$(date +%s)"
+
+    # Add header comment
+    {
+        echo ""
+        echo "# $ext_name extension keybindings (added by omarchy-vda)"
+    } >> "$hypr_bindings"
+
+    # Append bindings
+    cat "$bindings_file" >> "$hypr_bindings"
+
+    log_success "Keybindings added to: $hypr_bindings"
+    log_info "Restart Hyprland or run: hyprctl reload"
+}
+
+# Uninstall an extension
+cmd_uninstall() {
+    local ext_name
+    ext_name=$(get_extension_name "$1")
+    local purge="${2:-false}"
+    local full_name="omarchy-vda-$ext_name"
+
+    if [[ ! -d "$INSTALL_DIR/$ext_name" ]]; then
+        log_error "Extension '$full_name' is not installed"
+        return 1
+    fi
+
+    log_info "Uninstalling extension: $full_name"
+
+    # Run uninstall script if exists
+    local uninstall_script="$INSTALL_DIR/$ext_name/uninstall.sh"
+    if [[ -f "$uninstall_script" ]]; then
+        log_info "Running uninstall script..."
+        cd "$INSTALL_DIR/$ext_name"
+        bash "$uninstall_script" || log_warn "Uninstall script failed"
+    fi
+
+    # Remove command symlinks
+    local bin_dir="$INSTALL_DIR/$ext_name/bin"
+    if [[ -d "$bin_dir" ]]; then
+        for cmd in "$bin_dir"/*; do
+            if [[ -f "$cmd" ]]; then
+                local cmd_name
+                cmd_name=$(basename "$cmd")
+                if [[ -L "$BIN_DIR/$cmd_name" ]]; then
+                    rm "$BIN_DIR/$cmd_name"
+                    log_success "Removed: $cmd_name"
+                fi
+            fi
+        done
+    fi
+
+    # Remove hooks
+    local hooks_dir="$INSTALL_DIR/$ext_name/hooks"
+    if [[ -d "$hooks_dir" ]]; then
+        for hook in "$hooks_dir"/*; do
+            if [[ -f "$hook" ]]; then
+                local hook_name
+                hook_name=$(basename "$hook")
+                if [[ -L "$HOME/.config/omarchy/hooks/$hook_name" ]]; then
+                    rm "$HOME/.config/omarchy/hooks/$hook_name"
+                    log_success "Removed hook: $hook_name"
+                fi
+            fi
+        done
+    fi
+
+    # Remove config if purge
+    if [[ "$purge" == "true" ]]; then
+        local ext_config="$CONFIG_DIR/$ext_name"
+        if [[ -d "$ext_config" ]]; then
+            rm -rf "$ext_config"
+            log_success "Removed config: $ext_config"
+        fi
+    fi
+
+    # Remove installation directory
+    rm -rf "$INSTALL_DIR/$ext_name"
+
+    # Unregister
+    local registry
+    registry=$(load_registry)
+    registry=$(echo "$registry" | jq --arg ext "$ext_name" 'del(.installed[$ext])')
+    save_registry "$registry"
+
+    log_success "Extension '$full_name' uninstalled successfully!"
+}
+
+# Update an extension
+cmd_update() {
+    local ext_name
+    ext_name=$(get_extension_name "$1")
+
+    if [[ ! -d "$INSTALL_DIR/$ext_name" ]]; then
+        log_error "Extension 'omarchy-vda-$ext_name' is not installed"
+        return 1
+    fi
+
+    log_info "Updating extension: omarchy-vda-$ext_name"
+
+    cd "$INSTALL_DIR/$ext_name"
+    git pull || {
+        log_error "Failed to update extension"
+        return 1
+    }
+
+    # Re-run install script
+    local install_script="$INSTALL_DIR/$ext_name/install.sh"
+    if [[ -f "$install_script" ]]; then
+        bash "$install_script" || log_warn "Install script had issues"
+    fi
+
+    log_success "Extension updated successfully!"
+}
+
+# Update all extensions
+cmd_update_all() {
+    init_dirs
+
+    for ext_dir in "$INSTALL_DIR"/*; do
+        if [[ -d "$ext_dir" ]]; then
+            local ext_name
+            ext_name=$(basename "$ext_dir")
+            log_info "Updating: $ext_name"
+            cmd_update "$ext_name" || log_warn "Failed to update $ext_name"
+        fi
+    done
+
+    log_success "All extensions updated!"
+}
+
+# Show extension info
+cmd_info_cmd() {
+    local ext_name
+    ext_name=$(get_extension_name "$1")
+    local meta_file="$INSTALL_DIR/$ext_name/extension.json"
+
+    if [[ ! -f "$meta_file" ]]; then
+        log_error "Extension 'omarchy-vda-$ext_name' is not installed"
+        return 1
+    fi
+
+    echo -e "${BLUE}Extension Information:${NC}"
+    jq '.' "$meta_file"
+}
+
+# Create new extension from template
+cmd_create() {
+    local ext_name="$1"
+    local full_name="omarchy-vda-$ext_name"
+
+    if [[ -z "$ext_name" ]]; then
+        log_error "Extension name required"
+        return 1
+    fi
+
+    local ext_dir="$EXTENSIONS_DIR/$full_name"
+    if [[ -d "$ext_dir" ]]; then
+        log_error "Extension '$full_name' already exists"
+        return 1
+    fi
+
+    log_info "Creating extension: $full_name"
+
+    mkdir -p "$ext_dir"/{bin,config,hooks,hyprland,systemd}
+
+    # Create extension.json
+    cat > "$ext_dir/extension.json" <<EOF
+{
+  "name": "$full_name",
+  "version": "1.0.0",
+  "description": "Description of your extension",
+  "author": "Your Name",
+  "homepage": "https://github.com/username/$full_name",
+  "license": "MIT",
+  "dependencies": {
+    "system": [],
+    "optional": []
+  },
+  "provides": {
+    "commands": [
+      "$full_name-action"
+    ],
+    "keybindings": [],
+    "hooks": [],
+    "desktop_files": false
+  },
+  "install_path": "~/.config/omarchy-vda/extensions/$ext_name",
+  "config_path": "~/.config/omarchy-vda/$ext_name"
+}
+EOF
+
+    # Create README.md
+    cat > "$ext_dir/README.md" <<EOF
+# $full_name
+
+Description of your extension.
+
+## Installation
+
+\`\`\`bash
+omarchy-vda install $ext_name
+\`\`\`
+
+## Usage
+
+\`\`\`bash
+$full_name-action --help
+\`\`\`
+
+## Configuration
+
+Configuration files are stored in \`~/.config/omarchy-vda/$ext_name/\`.
+
+## Keybindings
+
+None (or add them to \`hyprland/bindings.conf\`)
+
+## Development
+
+Edit scripts in \`bin/\` and test with \`omarchy-vda validate .\`.
+EOF
+
+    # Create install.sh
+    cat > "$ext_dir/install.sh" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+echo "📦 Installing omarchy-vda-$ext_name..."
+mkdir -p ~/.config/omarchy-vda/$ext_name
+echo "✓ Installation complete"
+EOF
+    chmod +x "$ext_dir/install.sh"
+
+    # Create uninstall.sh
+    cat > "$ext_dir/uninstall.sh" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+echo "🗑️  Uninstalling omarchy-vda-$ext_name..."
+echo "✓ Uninstallation complete"
+EOF
+    chmod +x "$ext_dir/uninstall.sh"
+
+    # Create example command
+    cat > "$ext_dir/bin/$full_name-action" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+echo "Hello from extension!"
+EOF
+    chmod +x "$ext_dir/bin/$full_name-action"
+
+    log_success "Extension created: $ext_dir"
+    log_info "Edit files and initialize git:"
+    echo "  cd $ext_dir"
+    echo "  git init"
+    echo "  git add ."
+    echo "  git commit -m 'Initial commit'"
+}
+
+# Validate extension structure
+cmd_validate() {
+    local ext_path="${1:-.}"
+
+    local required_files=("extension.json" "install.sh" "uninstall.sh")
+    local all_good=true
+
+    for file in "${required_files[@]}"; do
+        if [[ ! -f "$ext_path/$file" ]]; then
+            log_error "Missing required file: $file"
+            all_good=false
+        fi
+    done
+
+    if [[ ! -f "$ext_path/extension.json" ]]; then
+        log_error "Cannot validate without extension.json"
+        return 1
+    fi
+
+    # Validate JSON
+    if ! jq empty "$ext_path/extension.json" 2>/dev/null; then
+        log_error "Invalid JSON in extension.json"
+        all_good=false
+    fi
+
+    if [[ "$all_good" == "true" ]]; then
+        log_success "Extension is valid!"
+        return 0
+    else
+        log_error "Extension validation failed"
+        return 1
+    fi
+}
+
+# Show help
+cmd_help() {
+    cat <<EOF
+${BLUE}Omarchy-VDA Extension Manager${NC}
+
+Usage: omarchy-vda <command> [options]
+
+Commands:
+  list                      List all available and installed extensions
+  search <query>            Search for extensions
+  install <name>            Install an extension
+  install <name> --from-url <url>    Install from specific URL
+  uninstall <name>          Uninstall an extension
+  uninstall <name> --purge  Uninstall and remove configs
+  update <name>             Update an extension
+  update-all                Update all installed extensions
+  info <name>               Show extension information
+  create <name>             Create new extension from template
+  validate [path]           Validate extension structure
+  help                      Show this help message
+
+Examples:
+  omarchy-vda list
+  omarchy-vda install webapp
+  omarchy-vda install mytool --from-url https://github.com/user/mytool.git
+  omarchy-vda uninstall vpn --purge
+  omarchy-vda update-all
+  omarchy-vda create mynewtool
+EOF
+}
+
+# Main
+main() {
+    local command="${1:-help}"
+
+    case "$command" in
+        list) cmd_list ;;
+        search) cmd_search "${2:-}" ;;
+        install)
+            local add_bindings="false"
+            [[ "${3:-}" == "--add-bindings" ]] && add_bindings="true"
+            [[ "${4:-}" == "--add-bindings" ]] && add_bindings="true"
+            cmd_install "${2:-}" "${3:-}" "$add_bindings"
+            ;;
+        uninstall)
+            local purge="false"
+            [[ "${2:-}" == "--purge" ]] && purge="true"
+            [[ "${3:-}" == "--purge" ]] && purge="true"
+            cmd_uninstall "${2:-}" "$purge"
+            ;;
+        update) cmd_update "${2:-}" ;;
+        update-all) cmd_update_all ;;
+        info) cmd_info_cmd "${2:-}" ;;
+        create) cmd_create "${2:-}" ;;
+        validate) cmd_validate "${2:-.}" ;;
+        help|--help|-h) cmd_help ;;
+        *) log_error "Unknown command: $command"; cmd_help ;;
+    esac
+}
+
+main "$@"

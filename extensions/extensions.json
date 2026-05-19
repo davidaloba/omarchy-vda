@@ -1,0 +1,47 @@
+{
+  "version": "1.0.0",
+  "registry": "https://github.com/davidaloba/omarchy-vda-registry",
+  "extensions": {
+    "webapp": {
+      "repo": "git@github.com:davidaloba/omarchy-vda-webapp.git",
+      "version": "1.0.0",
+      "description": "Isolated Chromium profiles for web apps with custom handlers",
+      "author": "David Aloba",
+      "tags": ["web", "browser", "productivity", "chromium"],
+      "homepage": "https://github.com/davidaloba/omarchy-vda-webapp",
+      "license": "MIT"
+    },
+    "vpn": {
+      "repo": "git@github.com:davidaloba/omarchy-vda-vpn.git",
+      "version": "1.0.0",
+      "description": "WireGuard VPN toggle utility with multiple config support",
+      "author": "David Aloba",
+      "tags": ["network", "vpn", "wireguard", "utility"],
+      "homepage": "https://github.com/davidaloba/omarchy-vda-vpn",
+      "license": "MIT"
+    },
+    "github": {
+      "repo": "git@github.com:davidaloba/omarchy-vda-github.git",
+      "version": "1.0.0",
+      "description": "Advanced GitHub repository fetcher using GitHub CLI",
+      "author": "David Aloba",
+      "tags": ["git", "github", "development", "productivity"],
+      "homepage": "https://github.com/davidaloba/omarchy-vda-github",
+      "license": "MIT"
+    }
+  },
+  "installed": {
+    "webapp": {
+      "version": "1.0.0",
+      "installed_at": "2026-02-10T19:00:00+01:00"
+    },
+    "vpn": {
+      "version": "1.0.0",
+      "installed_at": "2026-02-10T19:00:00+01:00"
+    },
+    "github": {
+      "version": "1.0.0",
+      "installed_at": "2026-02-10T19:00:00+01:00"
+    }
+  }
+}
